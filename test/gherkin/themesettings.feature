@@ -1,7 +1,7 @@
 Feature: Per-user theme settings
     The themesettings commands store instance-wide defaults (admin only) and
-    per-user overlays (any authenticated user). getsettings returns the merged
-    view for the calling user, user rows winning per theme.
+    per-user overlays (any authenticated user). themesettings_get exposes both
+    layers for the calling user. Only admins may read getsettings.
 
     Background:
         Given Domoticz is running with themesettings support
@@ -14,10 +14,14 @@ Feature: Per-user theme settings
         And themesettings_get for "bddtheme" as viewer shows the instance layer present
         And themesettings_get for "bddtheme" as viewer shows the user layer absent
 
-    Scenario: Viewer overlay wins in the merged getsettings view
+    Scenario: Viewer cannot read administrative settings
+        Then getsettings as viewer is forbidden
+
+    Scenario: Viewer overlay is private and leaves the instance default intact
         Given the admin stored the instance default '{"style": "dark", "size": 1}' for theme "bddtheme"
         When the viewer stores the overlay '{"style": "light"}' for theme "bddtheme"
-        Then getsettings as viewer returns ThemeSettings "bddtheme" equal to '{"style": "light"}'
+        Then the viewer reads the user layer for "bddtheme" equal to '{"style": "light"}'
+        And the viewer reads the instance layer for "bddtheme" equal to '{"size": 1, "style": "dark"}'
         And getsettings as admin returns ThemeSettings "bddtheme" equal to '{"size": 1, "style": "dark"}'
 
     Scenario: Viewer cannot write the instance scope
@@ -33,7 +37,8 @@ Feature: Per-user theme settings
         Given the admin stored the instance default '{"style": "dark", "size": 1}' for theme "bddtheme"
         And the viewer stored the overlay '{"style": "light"}' for theme "bddtheme"
         When the viewer resets theme "bddtheme"
-        Then getsettings as viewer returns ThemeSettings "bddtheme" equal to '{"size": 1, "style": "dark"}'
+        Then themesettings_get for "bddtheme" as viewer shows the user layer absent
+        And the viewer reads the instance layer for "bddtheme" equal to '{"size": 1, "style": "dark"}'
 
     Scenario: reset=all clears every overlay the calling user holds
         Given the admin stored the instance default '{"style": "dark", "size": 1}' for theme "bddtheme"
@@ -43,7 +48,7 @@ Feature: Per-user theme settings
         When the viewer clears all their theme settings
         Then themesettings_get for "bddtheme" as viewer shows the user layer absent
         And themesettings_get for "bddtheme2" as viewer shows the user layer absent
-        And getsettings as viewer returns ThemeSettings "bddtheme" equal to '{"size": 1, "style": "dark"}'
+        And the viewer reads the instance layer for "bddtheme" equal to '{"size": 1, "style": "dark"}'
         And getsettings as admin returns ThemeSettings "bddtheme" equal to '{"style": "admins own"}'
 
     Scenario: A non-object value is rejected

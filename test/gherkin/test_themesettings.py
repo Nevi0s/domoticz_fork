@@ -222,10 +222,22 @@ def recreated_user_absent(ctx, theme):
     assert body["status"] == "OK" and body["user"]["present"] is False
 
 
-@then(parsers.parse("getsettings as viewer returns ThemeSettings \"{theme}\" equal to '{value}'"))
-def getsettings_viewer(ctx, theme, value):
-    body = ctx["viewer"].get(BASE + "/json.htm?type=command&param=getsettings").json()
-    assert body["ThemeSettings"][theme] == json.loads(value)
+@then("getsettings as viewer is forbidden")
+def getsettings_viewer_forbidden(ctx):
+    response = ctx["viewer"].get(BASE + "/json.htm?type=command&param=getsettings")
+    assert response.status_code == 403
+    assert "ThemeSettings" not in response.json()
+
+
+@then(parsers.parse("the viewer reads the {layer} layer for \"{theme}\" equal to '{value}'"))
+def viewer_theme_layer(ctx, layer, theme, value):
+    response = ctx["viewer"].get(BASE + "/json.htm", params={
+        "type": "command", "param": "themesettings_get", "theme": theme})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "OK"
+    assert body[layer]["present"] is True
+    assert body[layer]["value"] == json.loads(value)
 
 
 @then(parsers.parse("getsettings as admin returns ThemeSettings \"{theme}\" equal to '{value}'"))

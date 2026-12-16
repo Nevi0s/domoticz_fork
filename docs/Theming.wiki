@@ -333,18 +333,17 @@ Requires a core whose <code>getversion</code> response contains <code>ThemeSetti
 
 === Reading settings ===
 
-<code>getsettings</code> returns a <code>ThemeSettings</code> object whose top-level keys are theme names, resolved for the calling user: the instance defaults overlaid with the caller's own per-user values. Themes that already read <code>data.ThemeSettings[THEME_NAME]</code> keep working unchanged and get per-user values for free.
+After login, call <code>loadThemeSettings</code> from your theme's <code>custom.js</code>. It reads <code>themesettings_get</code> for the current account. A stored user object, even an empty one, replaces the whole instance object. If neither exists, the value is an empty object.
 
 <source lang="javascript">
-var THEME_NAME = 'YourTheme';   // must match the folder name under www/styles/
+var THEME_NAME = 'YourTheme';   // folder name under www/styles/
 
-$.getJSON('json.htm?type=command&param=getsettings', function (data) {
-    var settings = (data.ThemeSettings && data.ThemeSettings[THEME_NAME]) || {};
-    // apply settings...
+loadThemeSettings(THEME_NAME).done(function (settings) {
+    applySettings(settings.value);
 });
 </source>
 
-On the Settings page the same merged object is exposed as <code>$scope.ThemeSettings</code>.
+<code>getsettings</code> is restricted to administrators. On the admin Settings page, <code>$scope.ThemeSettings</code> holds the administrator's merged settings for all themes.
 
 To inspect the two layers separately (for example to label options as "default" vs "yours"), use <code>themesettings_get</code>:
 
@@ -385,7 +384,7 @@ Error reporting: failed writes return a machine-readable <code>error</code> fiel
 
 A stored value is limited to 16 KB per theme per layer, measured on the reserialized JSON. Each layer also has a row-count cap: a user's overlay can hold settings for at most 32 themes, and the instance defaults are capped at 32 themes as well; writing a new theme name past that limit returns <code>error: "too_many_themes"</code> (updating a theme you already have settings for is unaffected). The value must be a JSON object at the root. Do not store binary data or per-device state here.
 
-Freeing quota: hitting the cap never blocks themes you already store settings for, only new theme names. The quickest way to free every slot at once is a POST of <code>themesettings_set</code> with <code>reset=all</code>, which drops all of the calling user's rows including those of themes that have since been renamed or uninstalled. To free slots selectively instead, reset the themes you no longer use one at a time: the top-level keys of <code>ThemeSettings</code> in <code>getsettings</code> list every theme that has a row for you, <code>themesettings_get</code> tells you per theme whether the <code>user</code> layer is yours (<code>present: true</code>), and a POST of <code>themesettings_set</code> with <code>reset=true</code> for that theme deletes the row. Admins have no clear-all; they free instance-layer slots one theme at a time through <code>themesettings_setdefault</code> with <code>reset=true</code>.
+Freeing quota: hitting the cap never blocks themes you already store settings for, only new theme names. The quickest way to free every slot at once is a POST of <code>themesettings_set</code> with <code>reset=all</code>, which drops all of the calling user's rows including those of themes that have since been renamed or uninstalled. To free slots selectively instead, reset the themes you no longer use one at a time. <code>themesettings_get</code> tells you per theme whether the <code>user</code> layer is yours (<code>present: true</code>), and a POST of <code>themesettings_set</code> with <code>reset=true</code> for that theme deletes the row. Admins have no clear-all; they free instance-layer slots one theme at a time through <code>themesettings_setdefault</code> with <code>reset=true</code>.
 
 === Known limitations ===
 
@@ -405,10 +404,9 @@ var DEFAULTS = { style: 'dark' };
 var lastToken = '';
 
 function loadSettings(apply) {
-    $.getJSON('json.htm?type=command&param=themesettings_get&theme=' + THEME_NAME, function (data) {
-        var layer = (data.user && data.user.present) ? data.user : data.instance;
-        lastToken = (data.user && data.user.present) ? data.user.lastupdate : '';
-        apply(Object.assign({}, DEFAULTS, (layer && layer.value) || {}));
+    loadThemeSettings(THEME_NAME).done(function (settings) {
+        lastToken = settings.userToken;
+        apply(Object.assign({}, DEFAULTS, settings.value));
     });
 }
 

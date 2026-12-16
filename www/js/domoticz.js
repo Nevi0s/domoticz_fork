@@ -15,6 +15,25 @@ jQuery.fn.center = function (parent) {
 	return this;
 };
 
+// For theme custom.js after login. A user row replaces the entire instance row.
+function loadThemeSettings(theme) {
+	return $.getJSON('json.htm', {
+		type: 'command',
+		param: 'themesettings_get',
+		theme: theme
+	}).then(function (data) {
+		if (data.status !== 'OK') {
+			throw new Error(data.error || 'Unable to load theme settings');
+		}
+		var layer = data.user.present ? data.user : data.instance;
+		return {
+			value: layer.present ? layer.value : {},
+			perUser: data.PerUser,
+			userToken: data.user.present ? data.user.lastupdate : ''
+		};
+	});
+}
+
 // Add custom behaviour to highcharts.
 if (typeof (Highcharts) !== 'undefined') {
 	if (typeof (Storage) !== 'undefined') {
